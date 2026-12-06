@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SonTube</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #0f0f0f; color: white; margin: 0; padding: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; gap: 15px; border-bottom: 1px solid #333; padding-bottom: 15px; flex-wrap: wrap; }
+        h1 a { color: #ff0000; text-decoration: none; }
+        .search-bar { display: flex; gap: 8px; flex: 1; max-width: 450px; }
+        .search-bar input { flex: 1; padding: 8px 12px; border-radius: 20px; border: 1px solid #333; background: #181818; color: white; }
+        button { background: #272727; color: white; border: none; padding: 8px 14px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #3f3f3f; }
+        .upload-box { background: #181818; padding: 12px; border-radius: 10px; margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .upload-box input[type="text"] { padding: 8px; border-radius: 6px; border: 1px solid #333; background: #0f0f0f; color: white; }
+
+        /* Homepage Video Grid */
+        .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px; margin-top: 24px; }
+        .grid-card { background: #181818; border-radius: 12px; overflow: hidden; text-decoration: none; color: white; transition: transform 0.15s, background 0.15s; display: flex; flex-direction: column; }
+        .grid-card:hover { transform: translateY(-4px); background: #242424; }
+        .grid-card video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: black; pointer-events: none; }
+        .card-info { padding: 12px; }
+        .card-title { font-weight: bold; font-size: 16px; margin-bottom: 6px; }
+        .card-meta { color: #aaa; font-size: 13px; }
+
+        /* Watch Page Layout */
+        .container { display: flex; gap: 24px; margin-top: 20px; }
+        .player { flex: 3; }
+        .main-video { width: 100%; border-radius: 12px; background: black; max-height: 520px; }
+        .video-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 10px; flex-wrap: wrap; }
+        .action-buttons { display: flex; gap: 10px; align-items: center; }
+        .stats { color: #aaa; font-size: 14px; }
+        .delete-btn { background: #b00020; }
+        .delete-btn:hover { background: #8a0019; }
+        .desc-box { background: #1f1f1f; padding: 12px; border-radius: 10px; margin-top: 12px; white-space: pre-wrap; color: #ddd; }
+        .comments-section { margin-top: 25px; }
+        .comment-form { display: flex; gap: 10px; margin-bottom: 15px; }
+        .comment-form input { padding: 8px; border-radius: 6px; border: 1px solid #333; background: #181818; color: white; }
+        .comment-item { background: #181818; padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; }
+        .comment-author { font-weight: bold; color: #3ea6ff; font-size: 13px; margin-bottom: 4px; }
+        .sidebar { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+        .video-item { background: #1f1f1f; padding: 12px; border-radius: 8px; text-decoration: none; color: white; }
+        .video-item:hover { background: #333; }
+        .video-item small { color: #aaa; display: block; margin-top: 4px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1><a href="/">▶ SonTube</a></h1>
+
+    <form class="search-bar" action="/" method="GET">
+        <input type="text" name="q" placeholder="Search SonTube..." value="{{ search_query }}">
+        <button type="submit">Search</button>
+    </form>
+</header>
+
+<form class="upload-box" action="/upload" method="POST" enctype="multipart/form-data">
+    <strong>Upload:</strong>
+    <input type="text" name="title" placeholder="Video title" required>
+    <input type="text" name="description" placeholder="Description (optional)">
+    <input type="file" name="video" accept=".mp4" required>
+    <button type="submit">Publish</button>
+</form>
+
+{% if current_video %}
+    <!-- WATCH PAGE -->
+    <div class="container">
+        <div class="player">
+            <video class="main-video" controls autoplay onplay="if(!this.dataset.counted){ this.dataset.counted=true; fetch('/view/{{ current_video['id'] }}', {method:'POST'}); }">
+                <source src="{{ url_for('static', filename='videos/' + current_video['filename']) }}" type="video/mp4">
+            </video>
+
+            <div class="video-meta">
+                <div>
+                    <h2 style="margin: 0;">{{ current_video['title'] }}</h2>
+                    <span class="stats">{{ current_video['views'] }} views</span>
+                </div>
+
+                <div class="action-buttons">
+                    <form action="/like/{{ current_video['id'] }}" method="POST">
+                        <button type="submit">👍 {{ current_video['likes'] }} Likes</button>
+                    </form>
+
+                    <form action="/delete/{{ current_video['id'] }}" method="POST" onsubmit="return confirm('Delete this video permanently?');">
+                        <button class="delete-btn" type="submit">🗑️ Delete</button>
+                    </form>
+                </div>
+            </div>
+
+            {% if current_video['description'] %}
+                <div class="desc-box">{{ current_video['description'] }}</div>
+            {% endif %}
+
+            <div class="comments-section">
+                <h3>{{ comments|length }} Comments</h3>
+                <form class="comment-form" action="/comment/{{ current_video['id'] }}" method="POST">
+                    <input type="text" name="author" placeholder="Your name" style="width: 130px;">
+                    <input type="text" name="body" placeholder="Add a comment..." style="flex: 1;" required>
+                    <button type="submit">Comment</button>
+                </form>
+
+                {% for c in comments %}
+                    <div class="comment-item">
+                        <div class="comment-author">{{ c['author'] }}</div>
+                        <div>{{ c['body'] }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <h3>Up Next</h3>
+            {% for video in videos %}
+                {% if video['id'] != current_video['id'] %}
+                    <a class="video-item" href="/?v={{ video['id'] }}">
+                        <strong>{{ video['title'] }}</strong>
+                        <small>{{ video['views'] }} views • 👍 {{ video['likes'] }}</small>
+                    </a>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+{% else %}
+    <!-- HOMEPAGE VIDEO GRID -->
+    {% if videos %}
+        <div class="video-grid">
+            {% for video in videos %}
+                <a class="grid-card" href="/?v={{ video['id'] }}">
+                    <video preload="metadata" muted>
+                        <source src="{{ url_for('static', filename='videos/' + video['filename']) }}#t=1" type="video/mp4">
+                    </video>
+                    <div class="card-info">
+                        <div class="card-title">{{ video['title'] }}</div>
+                        <div class="card-meta">{{ video['views'] }} views • 👍 {{ video['likes'] }}</div>
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p style="margin-top: 24px;">No videos found! Upload an `.mp4` video above to populate your homepage.</p>
+    {% endif %}
+{% endif %}
+
+</body>
+</html>
